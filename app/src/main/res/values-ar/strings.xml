@@ -1,0 +1,24 @@
+<resources>
+
+    <!-- Foreground service notification -->
+    <string name="notif_channel_name">اتصال AeroPad</string>
+    <string name="notif_channel_desc">يبقي وحدة تحكم البلوتوث نشطة في الخلفية.</string>
+    <string name="notif_title">AeroPad نشط</string>
+    <string name="notif_text_idle">جاهز للتحكم في جهازك</string>
+    <string name="notif_action_end">إنهاء الجلسة</string>
+    <string name="notif_action_stop">قطع الاتصال</string>
+    <string name="notif_action_connect">إعادة الاتصال</string>
+
+    <!-- App shortcuts -->
+    <string name="shortcut_keyboard">لوحة المفاتيح</string>
+    <string name="shortcut_mouse">لوحة اللمس</string>
+    <string name="shortcut_gamepad">يد التحكم</string>
+    <string name="shortcut_media">الوسائط</string>
+
+    <!-- Navigation & Home -->
+    <string name="action_connect_device">الاتصال بجهاز</string>
+
+    <!-- Core Tiles & Screens -->
+
+    <!-- Settings Groups -->
+</resources>

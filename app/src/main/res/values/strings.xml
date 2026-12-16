@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name" translatable="false">AeroPad</string>
+
+    <!-- Foreground service notification -->
+    <string name="notif_channel_name">AeroPad Connection</string>
+    <string name="notif_channel_desc">Keeps the Bluetooth HID controller active in the background.</string>
+    <string name="notif_title">AeroPad active</string>
+    <string name="notif_text_idle">Ready to pair a host</string>
+    <string name="notif_action_end">End session</string>
+    <string name="notif_action_stop">Disconnect</string>
+    <string name="notif_action_connect">Reconnect</string>
+
+    <!-- App shortcuts -->
+    <string name="shortcut_keyboard">Keyboard</string>
+    <string name="shortcut_mouse">Trackpad</string>
+    <string name="shortcut_gamepad">Gamepad</string>
+    <string name="shortcut_media">Media</string>
+
+    <!-- Navigation & Home -->
+    <string name="action_connect_device">Connect to a device</string>
+
+    <!-- Core Tiles & Screens -->
+
+    <!-- Settings Groups -->
+</resources>

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ===== Bluetooth permissions =====
+         API 29-30 (Android 10/11): legacy BLUETOOTH/ADMIN + fine location for discovery.
+         API 31+  (Android 12+):   new runtime permissions, location NOT needed
+                                   (SCAN declared neverForLocation). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <!-- Lint CoarseFineLocation: FINE requires COARSE alongside it (Android 12+
+         lets users grant only coarse). Both capped at API 30 — from 31 up,
+         BLUETOOTH_SCAN with neverForLocation replaces location entirely. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+
+    <!-- Foreground service keeps the HID link alive while backgrounded -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- A2: restart the HID engine after a reboot without waiting for the
+         first app launch (no-op until Bluetooth permissions are granted). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- B2: one-tap "unrestricted battery" system dialog on first pairing. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+    <!-- ADV S4: voice-to-text — used only during active dictation sessions. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Allow discovery of the system speech service on Android 11+. This
+         grants no microphone or network permission. -->
+    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
+
+    <!-- Bluetooth, optional infrared, and offline layout editing: no network permission. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- L6: voice dictation is optional; devices without a microphone remain supported. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <application
+        android:name=".AeroPadApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AeroPad"
+        tools:targetApi="36">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- V2 MATRIX 8: static launcher shortcuts -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <!-- Round 13 — records which key signed this build ("release" or
+                 "debug"), so an install can be checked with aapt2/apkanalyzer
+                 instead of guessing from the file name. -->
+            <meta-data
+                android:name="com.aeropad.console.SIGNING"
+                android:value="${aeropadSigning}" />
+        </activity>
+
+        <!-- Foreground service keeping the HID link alive -->
+        <service
+            android:name=".service.HidService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
+        <!-- V2 MATRIX 8 b2: Tasker/automation API. Exported so external
+             automation apps can reach it, but EVERY command is dropped
+             unless the user enables the "Automation API" Settings toggle
+             (default OFF) — see AutomationReceiver security model. -->
+        <receiver
+            android:name=".service.AutomationReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.aeropad.console.AUTOMATION" />
+            </intent-filter>
+        </receiver>
+
+        <!-- A2: after a reboot the engine must be alive even before the user
+             opens the app — every input screen depends on it. System-only
+             protected broadcast, so exported stays false. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- V2 MATRIX 8: Quick Settings tile — media toggle / open app -->
+        <service
+            android:name=".service.AeroPadTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+    </application>
+</manifest>

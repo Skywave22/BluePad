@@ -1,0 +1,8 @@
+.gradle/
+**/build/
+local.properties
+.agon-env/
+.idea/
+*.iml
+.DS_Store
+.kotlin/

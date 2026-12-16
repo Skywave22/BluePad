@@ -1,0 +1,24 @@
+<resources>
+
+    <!-- Foreground service notification -->
+    <string name="notif_channel_name">Conexión de AeroPad</string>
+    <string name="notif_channel_desc">Mantiene activo el controlador Bluetooth HID en segundo plano.</string>
+    <string name="notif_title">AeroPad activo</string>
+    <string name="notif_text_idle">Listo para controlar tu PC</string>
+    <string name="notif_action_end">Finalizar sesión</string>
+    <string name="notif_action_stop">Desconectar</string>
+    <string name="notif_action_connect">Reconectar</string>
+
+    <!-- App shortcuts -->
+    <string name="shortcut_keyboard">Teclado</string>
+    <string name="shortcut_mouse">Panel táctil</string>
+    <string name="shortcut_gamepad">Mando</string>
+    <string name="shortcut_media">Multimedia</string>
+
+    <!-- Navigation & Home -->
+    <string name="action_connect_device">Conectar a un dispositivo</string>
+
+    <!-- Core Tiles & Screens -->
+
+    <!-- Settings Groups -->
+</resources>

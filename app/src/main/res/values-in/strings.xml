@@ -1,0 +1,24 @@
+<resources>
+
+    <!-- Foreground service notification -->
+    <string name="notif_channel_name">Koneksi AeroPad</string>
+    <string name="notif_channel_desc">Menjaga pengontrol HID Bluetooth tetap aktif di latar belakang.</string>
+    <string name="notif_title">AeroPad aktif</string>
+    <string name="notif_text_idle">Siap mengontrol PC Anda</string>
+    <string name="notif_action_end">Akhiri sesi</string>
+    <string name="notif_action_stop">Putuskan</string>
+    <string name="notif_action_connect">Sambungkan ulang</string>
+
+    <!-- App shortcuts -->
+    <string name="shortcut_keyboard">Keyboard</string>
+    <string name="shortcut_mouse">Trackpad</string>
+    <string name="shortcut_gamepad">Gamepad</string>
+    <string name="shortcut_media">Media</string>
+
+    <!-- Navigation & Home -->
+    <string name="action_connect_device">Hubungkan ke perangkat</string>
+
+    <!-- Core Tiles & Screens -->
+
+    <!-- Settings Groups -->
+</resources>

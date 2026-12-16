@@ -1,0 +1,332 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  build:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Load release signing key
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 || secrets.KEYSTORE_BASE64 || secrets.RELEASE_KEYSTORE_B64 || secrets.RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 || secrets.SIGNING_KEY || secrets.KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS || secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD || secrets.RELEASE_KEYSTORE_PASSWORD || secrets.KEY_STORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.RELEASE_KEY_ALIAS || secrets.ALIAS || secrets.SIGNING_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS || secrets.KEY_PASSWORD || secrets.RELEASE_KEY_PASSWORD || secrets.SIGNING_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD || secrets.KEYSTORE_PASS || secrets.KEYSTORE_PASSWORD || secrets.STORE_PASSWORD }}
+          REPO_NAME: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          IS_PUBLIC_REPO="false"
+          if [ "$REPO_NAME" = "TanveerForge/AeroPad" ]; then
+            IS_PUBLIC_REPO="true"
+          fi
+
+          if [ -z "$KEYSTORE_B64" ]; then
+            if [ "$IS_PUBLIC_REPO" = "true" ]; then
+              echo "::error title=Release keystore missing::Repository secret KEYSTORE_B64 (or KEYSTORE_BASE64 / SIGNING_KEY) is required on ${REPO_NAME}. Refusing to build with debug key."
+              exit 1
+            fi
+            echo "No release keystore secret configured on ${REPO_NAME}; using repository debug keystore."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error title=Keystore password missing::KEYSTORE_PASS (or KEYSTORE_PASSWORD / STORE_PASSWORD) secret is missing."
+            exit 1
+          fi
+
+          umask 077
+          RAW_KS="$RUNNER_TEMP/aeropad-release.bin"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RAW_KS"
+
+          # Detect JKS magic (0xFEEDFEED) vs PKCS#12 so Gradle gets the exact extension/storeType.
+          EXT="$(python3 -c 'import sys; print("jks" if open(sys.argv[1],"rb").read(4)==b"\xfe\xed\xfe\xed" else "p12")' "$RAW_KS")"
+          KS_PATH="$RUNNER_TEMP/aeropad-release.${EXT}"
+          mv "$RAW_KS" "$KS_PATH"
+
+          cat > "$RUNNER_TEMP/VerifyKeystore.java" <<'JAVA'
+          import java.io.*;
+          import java.nio.charset.StandardCharsets;
+          import java.nio.file.*;
+          import java.security.Key;
+          import java.security.KeyStore;
+          import java.util.*;
+
+          public class VerifyKeystore {
+              private static List<String> candidates(String raw) {
+                  LinkedHashSet<String> set = new LinkedHashSet<>();
+                  if (raw != null && !raw.isEmpty()) {
+                      set.add(raw);
+                      set.add(raw.trim());
+                      try {
+                          String clean = raw.replaceAll("\\s+", "");
+                          byte[] dec = Base64.getDecoder().decode(clean);
+                          String s = new String(dec, StandardCharsets.UTF_8);
+                          if (!s.isEmpty()) {
+                              set.add(s);
+                              set.add(s.trim());
+                          }
+                      } catch (Exception ignored) {}
+                  }
+                  return new ArrayList<>(set);
+              }
+
+              public static void main(String[] args) throws Exception {
+                  String ksPath = System.getenv("KS_PATH");
+                  String envOut = System.getenv("GITHUB_ENV");
+                  List<String> storePassCands = candidates(System.getenv("KEYSTORE_PASS"));
+                  List<String> aliasCands = candidates(System.getenv("KEY_ALIAS"));
+                  List<String> keyPassCands = new ArrayList<>(candidates(System.getenv("KEY_PASS")));
+
+                  KeyStore loadedKs = null;
+                  String validStorePass = null;
+                  String primaryType = ksPath.toLowerCase(Locale.ROOT).endsWith(".jks") ? "JKS" : "PKCS12";
+                  String[] types = new String[]{primaryType, primaryType.equals("JKS") ? "PKCS12" : "JKS"};
+
+                  outer:
+                  for (String t : types) {
+                      for (String sp : storePassCands) {
+                          try (InputStream in = Files.newInputStream(Paths.get(ksPath))) {
+                              KeyStore ks = KeyStore.getInstance(t);
+                              ks.load(in, sp.toCharArray());
+                              loadedKs = ks;
+                              validStorePass = sp;
+                              break outer;
+                          } catch (Exception ignored) {}
+                      }
+                  }
+                  if (loadedKs == null) {
+                      System.err.println("::error title=Invalid keystore password::Could not unlock release keystore with provided password secret.");
+                      System.exit(1);
+                  }
+
+                  Enumeration<String> en = loadedKs.aliases();
+                  while (en.hasMoreElements()) {
+                      String a = en.nextElement();
+                      if (loadedKs.isKeyEntry(a)) aliasCands.add(a);
+                  }
+
+                  String validAlias = null;
+                  for (String a : aliasCands) {
+                      if (loadedKs.containsAlias(a) && loadedKs.isKeyEntry(a)) {
+                          validAlias = a;
+                          break;
+                      }
+                  }
+                  if (validAlias == null) {
+                      System.err.println("::error title=No private key entry::No matching PrivateKeyEntry alias found in release keystore.");
+                      System.exit(1);
+                  }
+
+                  if (!keyPassCands.contains(validStorePass)) keyPassCands.add(validStorePass);
+                  String validKeyPass = null;
+                  for (String kp : keyPassCands) {
+                      try {
+                          Key k = loadedKs.getKey(validAlias, kp.toCharArray());
+                          if (k != null) {
+                              validKeyPass = kp;
+                              break;
+                          }
+                      } catch (Exception ignored) {}
+                  }
+                  if (validKeyPass == null) {
+                      System.err.println("::error title=Invalid key password::Unlocked keystore, but could not unlock private key entry.");
+                      System.exit(1);
+                  }
+
+                  System.out.println("::add-mask::" + validStorePass);
+                  System.out.println("::add-mask::" + validKeyPass);
+                  System.out.println("Release keystore and private key entry verified.");
+
+                  String delim = "EOF_KS_" + UUID.randomUUID().toString().replace("-", "");
+                  StringBuilder sb = new StringBuilder();
+                  sb.append("RELEASE_KEYSTORE_FILE<<").append(delim).append("\n").append(ksPath).append("\n").append(delim).append("\n");
+                  sb.append("RELEASE_KEYSTORE_PASSWORD<<").append(delim).append("\n").append(validStorePass).append("\n").append(delim).append("\n");
+                  sb.append("RELEASE_KEY_ALIAS<<").append(delim).append("\n").append(validAlias).append("\n").append(delim).append("\n");
+                  sb.append("RELEASE_KEY_PASSWORD<<").append(delim).append("\n").append(validKeyPass).append("\n").append(delim).append("\n");
+                  sb.append("REQUIRE_RELEASE_SIGNING=1\n");
+                  sb.append("SIGNED=true\n");
+                  Files.writeString(Paths.get(envOut), sb.toString(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+              }
+          }
+          JAVA
+
+          KS_PATH="$KS_PATH" java "$RUNNER_TEMP/VerifyKeystore.java"
+          rm -f "$RUNNER_TEMP/VerifyKeystore.java"
+
+          KEY_SHA="$(sha256sum "$KS_PATH" | awk '{print $1}')"
+          {
+            echo "### Release Keystore Loaded"
+            echo "- Format: \`${EXT}\`"
+            echo "- Keystore SHA-256: \`${KEY_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Unit tests and lint (release gates)
+        id: gate
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest lintDebug --stacktrace 2>&1 | tee ci-gate.log | tail -40
+
+      - name: Build release APK
+        id: build
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace 2>&1 | tee ci-build.log | tail -30
+
+      - name: Verify APK signature
+        id: verify_sig
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          BT="$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)"
+          CERT_INFO="$("$BT/apksigner" verify --print-certs "$APK")"
+          echo "$CERT_INFO"
+          CN="$(echo "$CERT_INFO" | grep -m1 'certificate DN:' || true)"
+          FP="$(echo "$CERT_INFO" | grep -m1 'certificate SHA-256 digest:' || true)"
+
+          if [ "${SIGNED:-false}" = "true" ] || [ "${GITHUB_REPOSITORY}" = "TanveerForge/AeroPad" ]; then
+            if echo "$CN" | grep -qi "Android Debug"; then
+              echo "::error title=Debug signature rejected::Release APK is signed with Android Debug instead of the release keystore!"
+              exit 1
+            fi
+            if [ -z "$CN" ]; then
+              echo "::error title=Unsigned APK::Could not read signing certificate from APK."
+              exit 1
+            fi
+          fi
+
+          CERT_SHA256="$(echo "$FP" | awk '{print $NF}')"
+          echo "CERT_SHA256=${CERT_SHA256}" >> "$GITHUB_ENV"
+          {
+            echo "### APK Signature Verified"
+            echo '```'
+            echo "$CN"
+            echo "$FP"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare artifact
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          OUT_APK="dist/AeroPad-v${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT_APK"
+          APK_SHA256="$(sha256sum "$OUT_APK" | awk '{print $1}')"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "APK_SHA256=${APK_SHA256}" >> "$GITHUB_ENV"
+          ls -lh dist/
+
+      - name: Upload APK artifact
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: AeroPad-APK
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish GitHub release with APK
+        id: publish
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          APK=(dist/*.apk)
+          python3 - <<'PY' > "$RUNNER_TEMP/release-notes.md"
+          import os
+          tag = os.environ["GITHUB_REF_NAME"]
+          ver = os.environ["VERSION"]
+          apk_sha = os.environ["APK_SHA256"]
+          cert_sha = os.environ["CERT_SHA256"]
+          print(f"""## AeroPad {tag}
+
+          Wireless Bluetooth HID controller console for Android 10–17 (`minSdk 29`, `targetSdk 36`) — zero companion software, zero accounts, zero internet permissions.
+
+          ### Highlights
+          - **Desktop & Productivity:** Precision Bluetooth HID trackpad, full QWERTY + Fn 6KRO keyboard, gyroscope air mouse, multi-touch digitizer surface, numpad + calculator, and slide presenter.
+          - **Gaming & Gamepad Builder Console:** Console-grade dual-analog HID gamepad plus custom portrait & landscape controller builder with 7 built-in genre decks (`GTA`, `Tekken`, `Racing`, `FPS`, `Fighting`, `Casual`), gyro aim, and tilt steering.
+          - **Living Room & Automation:** Bluetooth HID + local 38 kHz IR TV remote, media/shortcut decks, custom Layout Console, and multi-step HID macro sequencer.
+
+          ### Release APK Verification
+          - **Asset:** `AeroPad-v{ver}.apk`
+          - **Package:** `com.aeropad.console` (`versionCode = 1`, `versionName = {ver}`)
+          - **APK SHA-256:** `{apk_sha}`
+          - **Signing Certificate SHA-256:** `{cert_sha}`
+          """.replace("\n          ", "\n").strip())
+          PY
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${APK[@]}" --clobber
+            gh release edit "$TAG" --title "AeroPad ${TAG}" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" "${APK[@]}" \
+              --title "AeroPad ${TAG}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+      - name: Push diagnostic report on failure
+        if: failure()
+        shell: bash
+        env:
+          STEP_SIGNING: ${{ steps.signing.outcome }}
+          STEP_GATE: ${{ steps.gate.outcome }}
+          STEP_BUILD: ${{ steps.build.outcome }}
+          STEP_VERIFY_SIG: ${{ steps.verify_sig.outcome }}
+          STEP_PREPARE: ${{ steps.prepare.outcome }}
+          STEP_UPLOAD: ${{ steps.upload.outcome }}
+          STEP_PUBLISH: ${{ steps.publish.outcome }}
+        run: |
+          mkdir -p ci-reports
+          python3 - <<'PY' > ci-reports/last-failure.md
+          import glob, os, xml.etree.ElementTree as ET
+          print(f"**Run:** {os.environ.get('GITHUB_RUN_ID','?')}  **Job:** {os.environ.get('GITHUB_JOB','?')}")
+          print("Step outcomes: " + " ".join(
+              f"{k}={v}" for k, v in sorted(os.environ.items()) if k.startswith("STEP_")))
+          print(f"**Ref:** `{os.environ.get('GITHUB_REF','?')}`  **Sha:** `{os.environ.get('GITHUB_SHA','?')}`")
+          for log in ("ci-gate.log", "ci-build.log"):
+              if os.path.exists(log):
+                  lines = open(log, errors="replace").read().splitlines()
+                  print(f"\n### {log} (tail)\n```\n" + "\n".join(lines[-120:]) + "\n```")
+          PY
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout -B ci-diagnostics
+          git add ci-reports/last-failure.md
+          git commit -m "ci failure ${GITHUB_SHA:0:7} (${GITHUB_JOB})" || true
+          git push -f origin ci-diagnostics
