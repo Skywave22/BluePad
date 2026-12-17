@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/showcase/feature_graphic_1024x500.png" width="100%" alt="AeroPad — Turn your phone into a remote, keyboard & gamepad" />
+  <img src="docs/screenshots/feature_graphic_1024x500.png" width="100%" alt="AeroPad — Turn your phone into a remote, keyboard & gamepad" />
 </p>
 
 <h1 align="center">AeroPad</h1>
@@ -28,19 +28,19 @@
 <table>
   <tr>
     <td align="center">
-      <img src="docs/showcase/playstore_01_desk_1080x1920.png" width="205" alt="Desk Workspace — Your whole desktop, in your hand" /><br />
+      <img src="docs/screenshots/playstore_01_desk_1080x1920.png" width="205" alt="Desk Workspace — Your whole desktop, in your hand" /><br />
       <sub><strong>Desk Workspace</strong></sub>
     </td>
     <td align="center">
-      <img src="docs/showcase/playstore_04_keyboard_1080x1920.png" width="205" alt="Full Keyboard — A full keyboard, on your phone" /><br />
+      <img src="docs/screenshots/playstore_04_keyboard_1080x1920.png" width="205" alt="Full Keyboard — A full keyboard, on your phone" /><br />
       <sub><strong>Full Keyboard</strong></sub>
     </td>
     <td align="center">
-      <img src="docs/showcase/playstore_03_tvremote_1080x1920.png" width="205" alt="Living Room — The remote your TV is missing" /><br />
+      <img src="docs/screenshots/playstore_03_tvremote_1080x1920.png" width="205" alt="Living Room — The remote your TV is missing" /><br />
       <sub><strong>TV Remote</strong></sub>
     </td>
     <td align="center">
-      <img src="docs/showcase/playstore_07_prefs_1080x1920.png" width="205" alt="Preferences — Yours to tune" /><br />
+      <img src="docs/screenshots/playstore_07_prefs_1080x1920.png" width="205" alt="Preferences — Yours to tune" /><br />
       <sub><strong>Preferences &amp; Tuning</strong></sub>
     </td>
   </tr>
@@ -53,15 +53,15 @@
 <table>
   <tr>
     <td align="center">
-      <img src="docs/showcase/playstore_06_play_1080x1920.png" width="272" alt="Play Workspace — Built for play" /><br />
+      <img src="docs/screenshots/playstore_06_play_1080x1920.png" width="272" alt="Play Workspace — Built for play" /><br />
       <sub><strong>Play Workspace</strong></sub>
     </td>
     <td align="center">
-      <img src="docs/showcase/playstore_02_gamepad_1080x1920.png" width="272" alt="Play Workspace — A console-grade gamepad" /><br />
+      <img src="docs/screenshots/playstore_02_gamepad_1080x1920.png" width="272" alt="Play Workspace — A console-grade gamepad" /><br />
       <sub><strong>Console Gamepad</strong></sub>
     </td>
     <td align="center">
-      <img src="docs/showcase/playstore_05_builder_1080x1920.png" width="272" alt="Creator Console — Build your own controller" /><br />
+      <img src="docs/screenshots/playstore_05_builder_1080x1920.png" width="272" alt="Creator Console — Build your own controller" /><br />
       <sub><strong>Gamepad Builder</strong></sub>
     </td>
   </tr>
@@ -96,7 +96,7 @@
 ---
 
 <p align="center">
-  <img src="docs/showcase/promo_banner_1200x630.png" width="100%" alt="Your phone is the ultimate remote — Windows, macOS, and Android TV" />
+  <img src="docs/screenshots/promo_banner_1200x630.png" width="100%" alt="Your phone is the ultimate remote — Windows, macOS, and Android TV" />
 </p>
 
 ---
