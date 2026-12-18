@@ -12,8 +12,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.aeropad.console.domain.SettingsStore
 import com.aeropad.console.model.AppSettings
 import com.aeropad.console.model.GamepadMappingMode
-import com.aeropad.console.model.HapticIntensity
 import com.aeropad.console.model.GamepadSettings
+import com.aeropad.console.model.HapticIntensity
+import com.aeropad.console.model.HidDescriptorMode
 import com.aeropad.console.model.KeyboardSettings
 import com.aeropad.console.model.MouseSettings
 import com.aeropad.console.model.PowerProfile
@@ -83,6 +84,7 @@ class DataStoreSettings constructor(
         val UI_STYLE = stringPreferencesKey("ui_style")
         val HIDDEN_TILES = stringPreferencesKey("hidden_tiles")
         val EXTENDED_REPORTS = booleanPreferencesKey("extended_reports")
+        val HID_DESCRIPTOR_MODE = stringPreferencesKey("hid_descriptor_mode")
         val POWER_PROFILE = stringPreferencesKey("power_profile") // A12
         val ACCENT_COLOR = stringPreferencesKey("accent_color")     // Round 9
     }
@@ -106,8 +108,19 @@ class DataStoreSettings constructor(
 
     /** Preferences → AppSettings. Pure; used by both the read flow and the
      *  in-transaction mutate path. */
-    private fun appFrom(p: androidx.datastore.preferences.core.Preferences): AppSettings =
-        AppSettings(
+    private fun appFrom(p: androidx.datastore.preferences.core.Preferences): AppSettings {
+        val extended = p[Keys.EXTENDED_REPORTS] ?: false
+        val savedMode = p[Keys.HID_DESCRIPTOR_MODE].toEnum(
+            if (extended) HidDescriptorMode.EXTENDED else HidDescriptorMode.DESKTOP
+        )
+        val effectiveMode = if (extended) {
+            HidDescriptorMode.EXTENDED
+        } else if (savedMode == HidDescriptorMode.EXTENDED) {
+            HidDescriptorMode.DESKTOP
+        } else {
+            savedMode
+        }
+        return AppSettings(
             theme = p[Keys.THEME].toEnum(ThemeMode.LIGHT),
             fullscreenMode = p[Keys.FULLSCREEN] ?: false,
             keepScreenOn = p[Keys.KEEP_SCREEN_ON] ?: true,
@@ -127,10 +140,12 @@ class DataStoreSettings constructor(
             spokenAlerts = p[Keys.SPOKEN_ALERTS] ?: true,
             uiStyle = p[Keys.UI_STYLE] ?: "MATERIAL",
             hiddenTiles = p[Keys.HIDDEN_TILES] ?: "",
-            extendedReports = p[Keys.EXTENDED_REPORTS] ?: false,
+            extendedReports = effectiveMode == HidDescriptorMode.EXTENDED,
+            hidDescriptorMode = effectiveMode,
             powerProfile = p[Keys.POWER_PROFILE].toEnum(PowerProfile.BALANCED),
             accentColor = p[Keys.ACCENT_COLOR] ?: AppSettings().accentColor
         )
+    }
 
     override val mouseSettings: Flow<MouseSettings> = safePrefs.map { p -> mouseFrom(p) }
 
@@ -230,7 +245,9 @@ class DataStoreSettings constructor(
             p[Keys.SPOKEN_ALERTS] = settings.spokenAlerts
             p[Keys.UI_STYLE] = settings.uiStyle
             p[Keys.HIDDEN_TILES] = settings.hiddenTiles
-            p[Keys.EXTENDED_REPORTS] = settings.extendedReports
+            val resolvedMode = settings.effectiveDescriptorMode()
+            p[Keys.EXTENDED_REPORTS] = resolvedMode == HidDescriptorMode.EXTENDED
+            p[Keys.HID_DESCRIPTOR_MODE] = resolvedMode.name
             p[Keys.POWER_PROFILE] = settings.powerProfile.name
             p[Keys.ACCENT_COLOR] = settings.accentColor
         }

@@ -78,6 +78,7 @@ import com.aeropad.console.di.studioViewModel
 import com.aeropad.console.model.DpadDirection
 import com.aeropad.console.model.GamepadButton
 import com.aeropad.console.model.GamepadMappingMode
+import com.aeropad.console.model.HidDescriptorMode
 import com.aeropad.console.model.gamepad.FacePalette
 import com.aeropad.console.ui.components.toComposeColor
 import com.aeropad.console.ui.components.KeyCard
@@ -106,6 +107,7 @@ fun GamepadScreen(
     val scope = rememberCoroutineScope()
     // Round 7 — Pro gamepad.
     val settingsVm: SettingsViewModel = studioViewModel()
+    val appSettings by settingsVm.app.collectAsStateWithLifecycle()
     val profiles by viewModel.gamepadProfiles.profiles.collectAsStateWithLifecycle()
     var showPro by remember { mutableStateOf(false) }
 
@@ -218,6 +220,30 @@ fun GamepadScreen(
             }
 
             NotConnectedBanner(!isConnected)
+            if (isConnected &&
+                !fullBleedPad &&
+                appSettings.effectiveDescriptorMode() == HidDescriptorMode.DESKTOP &&
+                gamepadSettings.mappingMode == GamepadMappingMode.HID_GAMEPAD
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Desktop / Mac HID mode is active.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { settingsVm.setHidDescriptorMode(HidDescriptorMode.GAMEPAD) }
+                    ) {
+                        Text("Enable Gamepad HID")
+                    }
+                }
+            }
             // Round 14 — in landscape this line competed with the pad for a
             // ~270 dp tall window; the mode is also shown in Settings, so it is
             // portrait-only now.

@@ -63,7 +63,19 @@ class StudioJourneyTest {
         studio.onNodeWithText("View all").performClick()
         studio.onNodeWithContentDescription("Find a control").performTextInput("numpad")
         studio.onNodeWithText("Numpad").assertIsDisplayed().performClick()
+        studio.onNodeWithText("NUM").assertIsDisplayed()
+        studio.onNodeWithContentDescription("Backspace").assertIsDisplayed()
         studio.onNodeWithText("Enter").assertIsDisplayed()
+        val keyOneBounds = studio.onNodeWithText("1").fetchSemanticsNode().boundsInRoot
+        val keyZeroBounds = studio.onNodeWithText("0").fetchSemanticsNode().boundsInRoot
+        val enterBounds = studio.onNodeWithText("Enter").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(
+            "Enter key must span rows 4 and 5",
+            enterBounds.height > keyOneBounds.height * 1.8f
+        )
+        org.junit.Assert.assertEquals(keyOneBounds.top, enterBounds.top, 2f)
+        org.junit.Assert.assertEquals(keyZeroBounds.bottom, enterBounds.bottom, 2f)
+        shot("02b-fullscreen-numpad")
     }
     @Test fun pairingAndHardwareDecks() {
         studio.onNodeWithText("Pair device").performClick()

@@ -3,37 +3,36 @@ package com.aeropad.console.hid
 import com.aeropad.console.model.GamepadSnapshot
 
 /**
- * V2 PART A — zero-allocation report buffers for the HOT paths
- * (mouse move + gamepad update; fired up to ~100x/sec).
+ * Zero-allocation report buffers for the hot paths (mouse move + gamepad update).
  *
- * Thread-confinement contract: ONLY the single "AeroPad-HID" thread
- * touches these buffers (that thread serializes every send), so reuse is
- * safe without locks. Result: zero new allocations per report -> zero GC
- * pressure during rapid input sequences.
- *
- * HONESTY FLAG: BluetoothHidDevice.sendReport() takes ByteArray, so the
- * framework may copy internally — "zero-copy to radio" is impossible on
- * Android. What this pool guarantees is zero ALLOCATION on our side,
- * which is what actually prevents GC-induced jank.
- *
- * The pure HidReportBuilder stays untouched (tests + low-frequency paths
- * keep using it — ZERO behavior change).
+ * Thread-confinement contract: ONLY the single "AeroPad-HID" thread touches
+ * these buffers (that thread serializes every send), so reuse is safe without
+ * locks and avoids per-packet allocations during high-rate pointer motion.
  */
 object ReportPool {
 
+    private val bootMouseBuf = ByteArray(HidDescriptors.SIZE_BOOT_MOUSE)
     private val mouseBuf = ByteArray(HidDescriptors.SIZE_MOUSE)
     private val panBuf = ByteArray(HidDescriptors.SIZE_PAN_MOUSE)
     private val gamepadBuf = ByteArray(HidDescriptors.SIZE_GAMEPAD)
     private val gamepadBufLegacy = ByteArray(HidDescriptors.SIZE_GAMEPAD_LEGACY)
 
+    /** Project a mouse report into the 3-byte Bluetooth HID Boot Mouse layout `[buttons, dx, dy]`. */
+    fun bootMouseFrom(base: ByteArray): ByteArray {
+        bootMouseBuf[0] = if (base.isNotEmpty()) base[0] else 0
+        bootMouseBuf[1] = if (base.size > 1) base[1] else 0
+        bootMouseBuf[2] = if (base.size > 2) base[2] else 0
+        return bootMouseBuf
+    }
+
     /** All extended mouse reports, including keepalives, use exactly five bytes. */
     fun withPan(base: ByteArray, pan: Int = 0): ByteArray {
         base.copyInto(panBuf, 0, 0, HidDescriptors.SIZE_MOUSE)
-        panBuf[4] = pan.coerceIn(-127,127).toByte()
+        panBuf[4] = pan.coerceIn(-127, 127).toByte()
         return panBuf
     }
 
-    /** Fill + return the reusable mouse report (same bytes as builder). */
+    /** Fill + return the reusable 4-byte mouse report (same bytes as [HidReportBuilder.mouse]). */
     fun mouseInto(buttons: Byte, dx: Int, dy: Int, wheel: Int): ByteArray {
         mouseBuf[0] = buttons
         mouseBuf[1] = dx.coerceIn(-127, 127).toByte()
@@ -43,9 +42,8 @@ object ReportPool {
     }
 
     /**
-     * Fill + return the reusable gamepad report. [extended]=true emits the
-     * 9-byte report with analog triggers; false emits the classic 7-byte
-     * v3.3.0 report (hosts that never saw the extended descriptor stay happy).
+     * Fill + return the reusable gamepad report. [extended] = true emits the
+     * 9-byte report with analog triggers; false emits the classic 7-byte report.
      */
     fun gamepadInto(s: GamepadSnapshot, extended: Boolean = true): ByteArray {
         val buttons = s.buttons and 0xFFFF

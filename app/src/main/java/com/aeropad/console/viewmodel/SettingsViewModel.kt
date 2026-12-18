@@ -6,8 +6,9 @@ import com.aeropad.console.domain.AutomationCommands
 import com.aeropad.console.domain.SettingsStore
 import com.aeropad.console.model.AppSettings
 import com.aeropad.console.model.GamepadMappingMode
-import com.aeropad.console.model.HapticIntensity
 import com.aeropad.console.model.GamepadSettings
+import com.aeropad.console.model.HapticIntensity
+import com.aeropad.console.model.HidDescriptorMode
 import com.aeropad.console.model.KeyboardSettings
 import com.aeropad.console.model.MouseSettings
 import com.aeropad.console.model.PowerProfile
@@ -60,7 +61,25 @@ class SettingsViewModel constructor(
     /** Round 9 — accent colour (see AccentPalette). */
     fun setAccentColor(id: String) = updateApp { it.copy(accentColor = id) }
     fun setHiddenTiles(csv: String) = updateApp { it.copy(hiddenTiles = csv) }
-    fun setExtendedReports(value: Boolean) = updateApp { it.copy(extendedReports = value) }
+    fun setHidDescriptorMode(mode: HidDescriptorMode) = updateApp {
+        it.copy(
+            hidDescriptorMode = mode,
+            extendedReports = mode == HidDescriptorMode.EXTENDED
+        )
+    }
+    fun setExtendedReports(value: Boolean) = updateApp { current ->
+        val nextMode = if (value) {
+            HidDescriptorMode.EXTENDED
+        } else if (current.hidDescriptorMode == HidDescriptorMode.EXTENDED) {
+            HidDescriptorMode.DESKTOP
+        } else {
+            current.hidDescriptorMode
+        }
+        current.copy(
+            extendedReports = value,
+            hidDescriptorMode = nextMode
+        )
+    }
     fun setFullscreen(value: Boolean) = updateApp { it.copy(fullscreenMode = value) }
     fun setKeepScreenOn(value: Boolean) = updateApp { it.copy(keepScreenOn = value) }
     fun setTouchVibrations(value: Boolean) = updateApp { it.copy(touchVibrations = value) }

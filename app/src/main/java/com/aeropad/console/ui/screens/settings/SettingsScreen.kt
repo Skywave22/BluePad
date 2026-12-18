@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aeropad.console.BuildConfig
 import com.aeropad.console.model.GamepadMappingMode
 import com.aeropad.console.model.HapticIntensity
+import com.aeropad.console.model.HidDescriptorMode
 import com.aeropad.console.model.KeyboardSettings
 import com.aeropad.console.model.PowerProfile
 import com.aeropad.console.model.ThemeMode
@@ -399,7 +400,7 @@ fun SettingsScreen(
             }
 
             // ---------- GROUP 3: Connection & Power (P9.9 + A12) ----------
-            if (matches("connection", "power", "battery", "hid", "extended", "compat", "screen", "keep")) SettingsGroup("Connection & Power") {
+            if (matches("connection", "power", "battery", "hid", "extended", "compat", "macos", "mac", "screen", "keep")) SettingsGroup("Connection & Power") {
                 ToggleRow("Keep screen on", app.keepScreenOn, viewModel::setKeepScreenOn)
                 ToggleRow("Fullscreen mode", app.fullscreenMode, viewModel::setFullscreen)
                 Text(
@@ -421,11 +422,37 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Text(
+                    "Bluetooth HID profile",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Text(
+                    "Desktop (Mac / PC) keeps Gamepad and Touch Digitizer out of the descriptor so macOS trackpads work reliably. Forget & re-pair on your host after switching profiles.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 4.dp)
+                )
+                val currentHidMode = app.effectiveDescriptorMode()
+                Row(
+                    modifier = Modifier
+                        .padding(vertical = 4.dp)
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    HidDescriptorMode.entries.forEach { mode ->
+                        ChoiceChip(
+                            label = mode.label,
+                            selected = currentHidMode == mode,
+                            onClick = { viewModel.setHidDescriptorMode(mode) }
+                        )
+                    }
+                }
                 ToggleRow(
                     "Extended HID reports",
                     app.extendedReports,
                     viewModel::setExtendedReports,
-                    subtitle = "Adds native horizontal scrolling, two-contact touch input, and analog triggers. Re-pair both devices if your host cached the old layout. Classic mode uses Shift + wheel for horizontal scrolling in supporting apps."
+                    subtitle = "Adds native horizontal scrolling, two-contact touch input, and analog triggers (Windows / Android). Keep off for macOS trackpad compatibility."
                 )
             }
 
@@ -500,7 +527,7 @@ fun SettingsScreen(
                             appendLine("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (SDK ${Build.VERSION.SDK_INT})")
                             appendLine("Theme: ${app.theme} | UI Style: ${app.uiStyle} | 3D: ${app.quality3D}")
-                            appendLine("Extended HID Reports: ${app.extendedReports} | Power Profile: ${app.powerProfile}")
+                            appendLine("HID Profile: ${app.effectiveDescriptorMode()} | Extended HID Reports: ${app.extendedReports} | Power Profile: ${app.powerProfile}")
                             appendLine("Mouse: sens=${mouse.sensitivity}, scroll=${mouse.scrollSpeed}, smooth=${mouse.movementSmoothing}")
                             appendLine("Keyboard: keyTapDelayMs=${keyboard.keyTapDelayMs}, showTextBar=${keyboard.showTextInputBar}")
                             appendLine("Gamepad: mode=${gamepad.mappingMode}, sens=${gamepad.joystickSensitivity}, deadZone=${gamepad.deadZone}")

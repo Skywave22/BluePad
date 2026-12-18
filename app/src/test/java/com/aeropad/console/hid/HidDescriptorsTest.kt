@@ -1,83 +1,123 @@
 package com.aeropad.console.hid
 
+import com.aeropad.console.model.HidDescriptorMode
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Structural sanity checks on the combined HID descriptor.
- * These catch accidental edits that would silently break registration.
+ * Structural sanity checks on the Bluetooth HID report descriptors and builders.
+ * Guards desktop/macOS compatibility, gamepad/extended modes, and boot-protocol payloads.
  */
 class HidDescriptorsTest {
 
-    private val descriptor = HidDescriptors.COMBINED
+    private val combined = HidDescriptors.COMBINED
 
-    @Test
-    fun `descriptor is non-trivial`() {
-        assertTrue("Descriptor suspiciously small", descriptor.size > 100)
-    }
-
-    @Test
-    fun `collections are balanced`() {
-        // 0xA1 = Collection, 0xC0 = End Collection.
-        // Count opcode bytes conservatively by scanning: every 0xA1 must pair with a 0xC0.
+    private fun assertBalancedCollections(descriptor: ByteArray) {
         var open = 0
         var close = 0
-        var i = 0
-        while (i < descriptor.size) {
-            val b = descriptor[i].toInt() and 0xFF
-            if (b == 0xA1) open++
-            if (b == 0xC0) close++
-            val n = b and 3
-            i += 1 + if (n == 3) 4 else n   // HID short-item length, including 16-bit AC Pan usage
+        var index = 0
+        while (index < descriptor.size) {
+            val prefix = descriptor[index].toInt() and 0xFF
+            if (prefix == 0xA1) open++
+            if (prefix == 0xC0) close++
+            val sizeCode = prefix and 3
+            index += 1 + if (sizeCode == 3) 4 else sizeCode
         }
         assertEquals("Unbalanced HID collections", open, close)
     }
 
-    @Test
-    fun `all six report ids are declared`() {
-        // 0x85 <id> is the Report ID item.
-        val declaredIds = mutableSetOf<Int>()
-        for (i in 0 until descriptor.size - 1) {
-            if ((descriptor[i].toInt() and 0xFF) == 0x85) {
-                declaredIds += descriptor[i + 1].toInt() and 0xFF
+    private fun declaredReportIds(descriptor: ByteArray): Set<Int> {
+        val ids = mutableSetOf<Int>()
+        var index = 0
+        while (index < descriptor.size) {
+            val prefix = descriptor[index].toInt() and 0xFF
+            val sizeCode = prefix and 3
+            val payloadBytes = if (sizeCode == 3) 4 else sizeCode
+            if (prefix == 0x85 && index + 1 < descriptor.size) {
+                ids += descriptor[index + 1].toInt() and 0xFF
             }
+            index += 1 + payloadBytes
         }
-        assertTrue(declaredIds.containsAll(
-            listOf(
+        return ids
+    }
+
+    @Test
+    fun `descriptor is non-trivial`() {
+        assertTrue("Descriptor suspiciously small", combined.size > 100)
+    }
+
+    @Test
+    fun `collections are balanced across all descriptor profiles`() {
+        assertBalancedCollections(HidDescriptors.DESKTOP)
+        assertBalancedCollections(HidDescriptors.LEGACY)
+        assertBalancedCollections(HidDescriptors.COMBINED)
+    }
+
+    @Test
+    fun `desktop descriptor exposes only keyboard mouse consumer and system for macOS compatibility`() {
+        val desktop = HidDescriptors.DESKTOP
+        assertEquals(
+            setOf(
                 HidDescriptors.REPORT_ID_KEYBOARD,
                 HidDescriptors.REPORT_ID_MOUSE,
                 HidDescriptors.REPORT_ID_CONSUMER,
-                HidDescriptors.REPORT_ID_SYSTEM,
-                HidDescriptors.REPORT_ID_GAMEPAD,
-                HidDescriptors.REPORT_ID_TOUCH
+                HidDescriptors.REPORT_ID_SYSTEM
+            ),
+            declaredReportIds(desktop)
+        )
+        assertFalse(
+            "Desktop descriptor must not declare Gamepad report ID",
+            declaredReportIds(desktop).contains(HidDescriptors.REPORT_ID_GAMEPAD)
+        )
+        assertFalse(
+            "Desktop descriptor must not declare Touch Digitizer report ID",
+            declaredReportIds(desktop).contains(HidDescriptors.REPORT_ID_TOUCH)
+        )
+        assertEquals(desktop.toList(), HidDescriptors.forMode(HidDescriptorMode.DESKTOP).toList())
+    }
+
+    @Test
+    fun `all six report ids are declared in combined mode`() {
+        assertTrue(
+            declaredReportIds(combined).containsAll(
+                listOf(
+                    HidDescriptors.REPORT_ID_KEYBOARD,
+                    HidDescriptors.REPORT_ID_MOUSE,
+                    HidDescriptors.REPORT_ID_CONSUMER,
+                    HidDescriptors.REPORT_ID_SYSTEM,
+                    HidDescriptors.REPORT_ID_GAMEPAD,
+                    HidDescriptors.REPORT_ID_TOUCH
+                )
             )
-        ))
+        )
+        assertEquals(combined.toList(), HidDescriptors.forMode(HidDescriptorMode.EXTENDED).toList())
     }
 
     @Test
     fun `legacy descriptor declares the five classic report ids`() {
         val legacy = HidDescriptors.LEGACY
-        val declaredIds = mutableSetOf<Int>()
-        for (i in 0 until legacy.size - 1) {
-            if ((legacy[i].toInt() and 0xFF) == 0x85) {
-                declaredIds += legacy[i + 1].toInt() and 0xFF
-            }
-        }
-        assertEquals(
-            setOf(1, 2, 3, 4, 5),
-            declaredIds
-        )
-        assertTrue("legacy must be smaller than extended", legacy.size < descriptor.size)
+        assertEquals(setOf(1, 2, 3, 4, 5), declaredReportIds(legacy))
+        assertTrue("legacy must be smaller than extended", legacy.size < combined.size)
+        assertEquals(legacy.toList(), HidDescriptors.forMode(HidDescriptorMode.GAMEPAD).toList())
     }
 
     @Test
-    fun `payload size constants match builders`() {
+    fun `payload size constants match builders including boot mouse`() {
         assertEquals(HidDescriptors.SIZE_KEYBOARD, HidReportBuilder.keyboardRelease().size)
+        assertEquals(HidDescriptors.SIZE_BOOT_MOUSE, HidReportBuilder.bootMouse().size)
         assertEquals(HidDescriptors.SIZE_MOUSE, HidReportBuilder.mouse().size)
         assertEquals(HidDescriptors.SIZE_CONSUMER, HidReportBuilder.consumerRelease().size)
         assertEquals(HidDescriptors.SIZE_SYSTEM, HidReportBuilder.systemRelease().size)
         assertEquals(HidDescriptors.SIZE_GAMEPAD, HidReportBuilder.gamepadNeutral().size)
         assertEquals(HidDescriptors.SIZE_TOUCH, HidReportBuilder.touch(false, 0, 0).size)
+
+        val reportMouse = HidReportBuilder.mouse(buttons = 0x02, dx = 18, dy = -24, wheel = 5)
+        assertArrayEquals(
+            byteArrayOf(0x02, 18, -24),
+            ReportPool.bootMouseFrom(reportMouse)
+        )
     }
 }

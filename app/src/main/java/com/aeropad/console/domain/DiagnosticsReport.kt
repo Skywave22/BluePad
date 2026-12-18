@@ -2,9 +2,10 @@ package com.aeropad.console.domain
 
 import android.os.Build
 import com.aeropad.console.model.HidConnectionState
+import com.aeropad.console.model.HidDescriptorMode
 
 /**
- * B3 — human-readable connection diagnostics for the share sheet.
+ * Human-readable connection diagnostics for the share sheet.
  * Pure and unit-tested: every hardware/OS value is a parameter with a
  * guarded default, so the formatter runs on plain JVM tests too.
  */
@@ -18,6 +19,8 @@ object DiagnosticsReport {
         version: String = "1.0.0",
         generatedAt: Long = System.currentTimeMillis(),
         transitions: List<String> = emptyList(),
+        descriptorMode: HidDescriptorMode? = null,
+        bootProtocol: Boolean = false
     ): String = buildString {
         appendLine("AeroPad Console diagnostics")
         appendLine("Generated: $generatedAt")
@@ -25,6 +28,11 @@ object DiagnosticsReport {
         appendLine("Device: $device")
         appendLine("Link state: ${stateLabel(state)}")
         appendLine("Extended HID reports: ${if (extended) "on" else "off"}")
+        val resolvedMode = descriptorMode
+            ?: if (extended) HidDescriptorMode.EXTENDED else HidDescriptorMode.DESKTOP
+        appendLine(
+            "HID profile: ${resolvedMode.label} | Protocol: ${if (bootProtocol) "Boot (3B mouse)" else "Report"}"
+        )
         if (burst != null) {
             appendLine(
                 "HID burst: attempted=${burst.attempted} failed=${burst.failed} " +
