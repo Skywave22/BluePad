@@ -121,7 +121,25 @@ class HidEngineEndToEndTest {
         val report = E2EBtCallback.sent.last()
         assertEquals("AA:BB:CC:DD:EE:FF", report.first)
         assertEquals(HidDescriptors.REPORT_ID_MOUSE, report.second)
-        assertTrue("mouse payload must not be empty", report.third.isNotEmpty())
+        assertEquals(HidDescriptors.SIZE_MOUSE, report.third.size)
+
+        // macOS commonly sends SET_PROTOCOL(PROTOCOL_BOOT_MODE = 0) during HID setup.
+        // Verify mouse reports switch to 3-byte Boot Mouse [buttons, dx, dy] while
+        // keyboard reports remain 8 bytes, and revert cleanly in Report Protocol.
+        E2EBtCallback.installed!!.onSetProtocol(host, BluetoothHidDevice.PROTOCOL_BOOT_MODE)
+        assertTrue("engine must track boot protocol mode", engine.isBootProtocolActive())
+
+        val beforeBootMove = E2EBtCallback.sent.size
+        engine.send(HidAction.MouseMove(15, -9))
+        awaitUntil(what = "3-byte boot mouse report") { E2EBtCallback.sent.size > beforeBootMove }
+        val bootMouseReport = E2EBtCallback.sent.last()
+        assertEquals(HidDescriptors.REPORT_ID_MOUSE, bootMouseReport.second)
+        assertEquals(HidDescriptors.SIZE_BOOT_MOUSE, bootMouseReport.third.size)
+        assertEquals(15.toByte(), bootMouseReport.third[1])
+        assertEquals((-9).toByte(), bootMouseReport.third[2])
+
+        E2EBtCallback.installed!!.onSetProtocol(host, BluetoothHidDevice.PROTOCOL_REPORT_MODE)
+        assertFalse("engine must exit boot protocol mode", engine.isBootProtocolActive())
 
         // Disconnect → input must stop and must NOT be silently "sent".
         E2EBtCallback.installed!!.onConnectionStateChanged(host, BluetoothProfile.STATE_DISCONNECTED)
@@ -265,7 +283,7 @@ class E2EBtHidDevice {
     @org.robolectric.annotation.Implementation
     fun sendReport(device: BluetoothDevice?, id: Int, data: ByteArray?): Boolean {
         if (device != null && data != null) {
-            E2EBtCallback.sent.add(Triple(device.address, id.toInt(), data))
+            E2EBtCallback.sent.add(Triple(device.address, id, data.copyOf()))
         }
         return true
     }

@@ -241,10 +241,12 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)"
+          VERSION_CODE="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)"
           OUT_APK="dist/AeroPad-v${VERSION}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$OUT_APK"
           APK_SHA256="$(sha256sum "$OUT_APK" | awk '{print $1}')"
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${VERSION_CODE}" >> "$GITHUB_ENV"
           echo "APK_SHA256=${APK_SHA256}" >> "$GITHUB_ENV"
           ls -lh dist/
 
@@ -272,6 +274,7 @@ jobs:
           import os
           tag = os.environ["GITHUB_REF_NAME"]
           ver = os.environ["VERSION"]
+          ver_code = os.environ.get("VERSION_CODE", "2")
           apk_sha = os.environ["APK_SHA256"]
           cert_sha = os.environ["CERT_SHA256"]
           print(f"""## AeroPad {tag}
@@ -285,7 +288,7 @@ jobs:
 
           ### Release APK Verification
           - **Asset:** `AeroPad-v{ver}.apk`
-          - **Package:** `com.aeropad.console` (`versionCode = 1`, `versionName = {ver}`)
+          - **Package:** `com.aeropad.console` (`versionCode = {ver_code}`, `versionName = {ver}`)
           - **APK SHA-256:** `{apk_sha}`
           - **Signing Certificate SHA-256:** `{cert_sha}`
           """.replace("\n          ", "\n").strip())

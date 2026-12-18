@@ -87,6 +87,8 @@ class ConnectionViewModel constructor(
             extended = runtime?.isExtendedDescriptorActive() ?: false,
             burst = burst,
             transitions = transitions,
+            descriptorMode = runtime?.activeDescriptorMode(),
+            bootProtocol = runtime?.isBootProtocolActive() ?: false
         )
     }
 

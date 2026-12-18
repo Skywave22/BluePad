@@ -20,6 +20,20 @@ enum class PowerProfile(val label: String, val sensorSamplingUs: Int) {
     BATTERY_SAVER("Battery Saver (30 Hz)", 33_333)
 }
 
+/**
+ * Bluetooth HID report descriptor profile advertised over SDP:
+ *  - [DESKTOP]: Keyboard + Mouse + Consumer + System only (no Gamepad or Touch Digitizer).
+ *    Default mode — ensures macOS `AppleUserHIDEventDriver` dispatches trackpad pointer
+ *    movement reliably while keeping full PC/Mac/TV keyboard, mouse, wheel, and media support.
+ *  - [GAMEPAD]: Adds the 16-button HID Gamepad collection for native controller play.
+ *  - [EXTENDED]: Adds horizontal AC Pan wheel, 2-contact Touch Digitizer, and analog triggers.
+ */
+enum class HidDescriptorMode(val label: String) {
+    DESKTOP("Desktop (Mac / PC)"),
+    GAMEPAD("Console + Gamepad"),
+    EXTENDED("Extended Digitizer")
+}
+
 /** General app behavior. */
 data class AppSettings(
     /** Appearance: Light / Dark / Follow system — the only look choice. */
@@ -59,16 +73,22 @@ data class AppSettings(
     /** Home tiles hidden by the user (CSV of stable tile IDs). */
     val hiddenTiles: String = "",
     /** Round 9 — register the extended HID descriptor (touch digitizer +
-     *  analog triggers). OFF (default) = the classic 3.3.0 descriptor that
-     *  is proven stable on real hosts. */
+     *  analog triggers). Kept in sync with [hidDescriptorMode]. */
     val extendedReports: Boolean = false,
+    /** Bluetooth HID descriptor profile. Defaults to [HidDescriptorMode.DESKTOP]
+     *  so macOS trackpads work out of the box without Gamepad/Digitizer conflicts. */
+    val hidDescriptorMode: HidDescriptorMode = HidDescriptorMode.DESKTOP,
     /** A12 — one-tap power profile (Performance / Balanced / Battery saver). */
     val powerProfile: PowerProfile = PowerProfile.BALANCED,
     /** Round 9 — accent colour id (see AccentPalette). */
     val accentColor: String = "CONSOLE",
     /** Local, per-finger feedback on pointer surfaces and keyboards. */
     val showTouches: Boolean = true
-)
+) {
+    /** Authoritative HID descriptor mode accounting for legacy [extendedReports] callers. */
+    fun effectiveDescriptorMode(): HidDescriptorMode =
+        if (extendedReports) HidDescriptorMode.EXTENDED else hidDescriptorMode
+}
 
 /** Mouse/trackpad tuning. All percentages 0..100. */
 data class MouseSettings(

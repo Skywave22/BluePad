@@ -183,9 +183,50 @@ fun ConnectionScreen(onBack:()->Unit,onOpenDevices:()->Unit,viewModel:Connection
             Spacer(Modifier.height(18.dp));StudioRow("Paired devices",if(bonded.isEmpty())"View saved hosts and scan nearby" else "${bonded.size} paired devices",Icons.Outlined.Devices,MintTile,onOpenDevices)
             Spacer(Modifier.height(10.dp))
             StudioRow("Diagnostics","Share connection health, latency and recent link events",Icons.Outlined.Shield,LavenderTile,onClick={shareDiagnostics()})
-            Spacer(Modifier.height(23.dp));SectionTitle("Pairing guide");Spacer(Modifier.height(10.dp));FilterTabs(listOf("Windows","macOS","Android / TV"),platform,{platform=it});Spacer(Modifier.height(12.dp));Panel {
-                val hostStep=when(platform){"Windows"->"Open Settings → Bluetooth & devices → Add device → Bluetooth.";"macOS"->"Open System Settings → Bluetooth, then look under Nearby Devices.";else->"Open Bluetooth or Remotes & accessories, then choose Pair new device."}
-                listOf("Prepare your phone" to "Allow Bluetooth, tap Start pairing, and accept the visibility prompt.","Open the host's settings" to hostStep,"Confirm the connection" to "Select this phone and confirm the pairing request on both devices.").forEachIndexed {i,(label,body)->Row(Modifier.fillMaxWidth().padding(vertical=6.dp)){CodeLabel("0${i+1}",Modifier.padding(top=3.dp),color=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(12.dp));Column {Text(label,style=MaterialTheme.typography.titleSmall);Text(body,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}} }
+            Spacer(Modifier.height(23.dp))
+            SectionTitle("Pairing guide")
+            Spacer(Modifier.height(10.dp))
+            FilterTabs(listOf("Windows", "macOS", "Android / TV"), platform, { platform = it })
+            Spacer(Modifier.height(12.dp))
+            Panel {
+                val hostStep = when (platform) {
+                    "Windows" -> "Open Settings → Bluetooth & devices → Add device → Bluetooth."
+                    "macOS" -> "Open System Settings → Bluetooth, then look under Nearby Devices."
+                    else -> "Open Bluetooth or Remotes & accessories, then choose Pair new device."
+                }
+                val guideSteps = buildList {
+                    add("Prepare your phone" to "Allow Bluetooth, tap Start pairing, and accept the visibility prompt.")
+                    add("Open the host's settings" to hostStep)
+                    add("Confirm the connection" to "Select this phone and confirm the pairing request on both devices.")
+                    if (platform == "macOS") {
+                        add(
+                            "Refresh cached profile if needed" to
+                                "macOS caches Bluetooth HID descriptors at pair time. If the trackpad cursor does not move after an update or mode switch, click (i) → Forget This Device on your Mac and pair again."
+                        )
+                    }
+                }
+                guideSteps.forEachIndexed { index, (label, body) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp)
+                    ) {
+                        CodeLabel(
+                            text = "0${index + 1}",
+                            modifier = Modifier.padding(top = 3.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                body,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
             };Spacer(Modifier.height(16.dp));Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Outlined.Shield,null,Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(7.dp));Text("Local Bluetooth only. No companion app required.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Spacer(Modifier.height(8.dp))
         }
     }

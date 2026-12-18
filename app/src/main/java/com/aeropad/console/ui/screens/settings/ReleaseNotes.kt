@@ -22,6 +22,11 @@ data class ReleaseNote(
 )
 
 val releaseNotes: List<ReleaseNote> = listOf(
+    ReleaseNote("1.0.1", "macOS trackpad fix & full-screen Numpad", listOf(
+        "Default Desktop (Mac / PC) Bluetooth HID profile omits Gamepad and Touch Digitizer collections so macOS Apple Silicon trackpads dispatch pointer input natively.",
+        "Added Bluetooth HID Boot Protocol support (3-byte boot mouse reports) and 11.25 ms outbound QoS hints.",
+        "Redesigned Numpad into a full-screen 4×5 blind-touch keypad with a 2-row Enter key and top-bar Calculator toggle."
+    )),
     ReleaseNote("4.2.2", "More reliable everyday input", listOf(
         "Reconnect to a confirmed paired host, cancel an attempt, or end the Bluetooth session from the notification.",
         "Keyboard edits now have Save and Cancel. Labels, bindings and positions commit together without sending a key to the host.",

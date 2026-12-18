@@ -15,7 +15,7 @@ class DiagnosticsReportTest {
         val burst = DiagnosticBurst(attempted = 40, failed = 0, meanUs = 180, maxUs = 640, elapsedMs = 1200, complete = true)
         val text = DiagnosticsReport.build(
             state = state, extended = true, burst = burst,
-            device = "TestPhone (Android 35)", version = "1.0.0", generatedAt = 1234L,
+            device = "TestPhone (Android 35)", version = "1.0.1", versionCode = 2, generatedAt = 1234L,
         )
         assertTrue(text.contains("Connected to Living-Room-PC"))
         assertTrue(text.contains("Extended HID reports: on"))
@@ -23,7 +23,7 @@ class DiagnosticsReportTest {
         assertTrue(text.contains("mean=180us max=640us"))
         assertTrue(text.contains("complete=true"))
         assertTrue(text.contains("Device: TestPhone (Android 35)"))
-        assertTrue(text.contains("App: 1.0.0"))
+        assertTrue(text.contains("App: 1.0.1 (versionCode 2)"))
     }
 
     @Test
@@ -31,8 +31,9 @@ class DiagnosticsReportTest {
         val text = DiagnosticsReport.build(
             state = HidConnectionState.Error("link dropped"),
             extended = false, burst = null,
-            device = "d", version = "1.0.0", generatedAt = 1L,
+            device = "d", generatedAt = 1L,
         )
+        assertTrue(text.contains("App: 1.0.1 (versionCode 2)"))
         assertTrue(text.contains("Error: link dropped"))
         assertTrue(text.contains("Extended HID reports: off"))
         assertTrue(text.contains("HID burst: unavailable"))
