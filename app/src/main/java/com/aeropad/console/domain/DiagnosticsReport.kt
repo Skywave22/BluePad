@@ -1,6 +1,7 @@
 package com.aeropad.console.domain
 
 import android.os.Build
+import com.aeropad.console.BuildConfig
 import com.aeropad.console.model.HidConnectionState
 import com.aeropad.console.model.HidDescriptorMode
 
@@ -16,7 +17,8 @@ object DiagnosticsReport {
         extended: Boolean,
         burst: DiagnosticBurst?,
         device: String = deviceInfo(),
-        version: String = "1.0.0",
+        version: String = BuildConfig.VERSION_NAME,
+        versionCode: Int = BuildConfig.VERSION_CODE,
         generatedAt: Long = System.currentTimeMillis(),
         transitions: List<String> = emptyList(),
         descriptorMode: HidDescriptorMode? = null,
@@ -24,7 +26,7 @@ object DiagnosticsReport {
     ): String = buildString {
         appendLine("AeroPad Console diagnostics")
         appendLine("Generated: $generatedAt")
-        appendLine("App: $version (versionCode 1)")
+        appendLine("App: $version (versionCode $versionCode)")
         appendLine("Device: $device")
         appendLine("Link state: ${stateLabel(state)}")
         appendLine("Extended HID reports: ${if (extended) "on" else "off"}")
